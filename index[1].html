@@ -1,0 +1,300 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1.0" />
+<title>ASX Daily Scanner</title>
+<style>
+  :root{
+    --bg: #0c1210;
+    --panel: #121a17;
+    --panel-border: #233830;
+    --text: #dce8e2;
+    --muted: #7c948b;
+    --accent: #3ddc97;
+    --accent-dim: #2a8f63;
+    --warn: #e8a23d;
+    --down: #e85d5d;
+    --mono: "IBM Plex Mono", "SFMono-Regular", Consolas, monospace;
+    --sans: "Inter", -apple-system, "Segoe UI", sans-serif;
+  }
+  *{box-sizing:border-box;}
+  body{
+    margin:0; background:var(--bg); color:var(--text);
+    font-family:var(--sans); -webkit-font-smoothing:antialiased;
+  }
+  header{
+    padding:28px 24px 18px; border-bottom:1px solid var(--panel-border);
+    display:flex; flex-wrap:wrap; align-items:baseline; justify-content:space-between; gap:12px;
+  }
+  .brand{display:flex; align-items:baseline; gap:10px;}
+  .brand .dot{width:8px; height:8px; border-radius:50%; background:var(--accent); display:inline-block; box-shadow:0 0 8px var(--accent);}
+  h1{
+    font-size:18px; letter-spacing:0.06em; text-transform:uppercase; margin:0;
+    font-weight:600;
+  }
+  .sub{color:var(--muted); font-size:12.5px; font-family:var(--mono);}
+  .meta{font-family:var(--mono); font-size:12px; color:var(--muted); text-align:right;}
+  .meta span{color:var(--accent);}
+
+  main{padding:20px 24px 60px; max-width:1100px; margin:0 auto;}
+
+  .toolbar{
+    display:flex; gap:10px; align-items:center; flex-wrap:wrap; margin-bottom:18px;
+  }
+  button{
+    font-family:var(--mono); font-size:13px; letter-spacing:.02em;
+    background:var(--accent); color:#06120c; border:none; padding:10px 18px;
+    border-radius:3px; cursor:pointer; font-weight:600;
+    transition:transform .08s ease, background .15s ease;
+  }
+  button:hover{background:#52e8a9;}
+  button:active{transform:scale(0.97);}
+  button.secondary{
+    background:transparent; color:var(--text); border:1px solid var(--panel-border);
+    font-weight:500;
+  }
+  button.secondary:hover{border-color:var(--accent); color:var(--accent);}
+  button:disabled{opacity:.5; cursor:not-allowed;}
+
+  .status-line{font-family:var(--mono); font-size:12.5px; color:var(--muted);}
+  .status-line.running{color:var(--warn);}
+
+  .panel{
+    background:var(--panel); border:1px solid var(--panel-border);
+    border-radius:6px; overflow:hidden; margin-bottom:24px;
+  }
+  table{width:100%; border-collapse:collapse; font-family:var(--mono); font-size:13px;}
+  thead th{
+    text-align:left; padding:10px 14px; color:var(--muted);
+    font-size:11px; text-transform:uppercase; letter-spacing:.05em;
+    border-bottom:1px solid var(--panel-border); font-weight:500;
+  }
+  tbody td{padding:11px 14px; border-bottom:1px solid #1a2622;}
+  tbody tr:last-child td{border-bottom:none;}
+  tbody tr:hover{background:#16221d;}
+  .ticker{font-weight:700; color:var(--text); letter-spacing:.03em;}
+  .badge{
+    display:inline-block; padding:3px 8px; border-radius:3px; font-size:11.5px;
+    font-weight:600; letter-spacing:.02em;
+  }
+  .badge.over{background:rgba(232,93,93,.15); color:var(--down);}
+  .badge.under{background:rgba(61,220,151,.15); color:var(--accent);}
+  .empty-state{
+    padding:48px 20px; text-align:center; color:var(--muted); font-family:var(--mono); font-size:13px;
+  }
+  .empty-state strong{color:var(--text); display:block; margin-bottom:6px; font-family:var(--sans);}
+
+  details{margin-top:6px;}
+  summary{
+    cursor:pointer; font-family:var(--mono); font-size:12.5px; color:var(--muted);
+    padding:8px 0; user-select:none;
+  }
+  summary:hover{color:var(--accent);}
+  .settings-grid{
+    display:grid; grid-template-columns:repeat(auto-fit, minmax(180px,1fr)); gap:14px;
+    padding:6px 0 16px;
+  }
+  .field label{display:block; font-size:11px; color:var(--muted); margin-bottom:5px; text-transform:uppercase; letter-spacing:.04em;}
+  .field input[type=text], .field input[type=number]{
+    width:100%; background:#0c1210; border:1px solid var(--panel-border); color:var(--text);
+    padding:8px 10px; border-radius:3px; font-family:var(--mono); font-size:13px;
+  }
+  .field input:focus{outline:none; border-color:var(--accent);}
+  textarea{
+    width:100%; min-height:140px; background:#0c1210; border:1px solid var(--panel-border);
+    color:var(--text); font-family:var(--mono); font-size:12.5px; padding:10px; border-radius:3px;
+    resize:vertical;
+  }
+  textarea:focus{outline:none; border-color:var(--accent);}
+  .checkbox-row{display:flex; align-items:center; gap:8px; font-size:13px; margin:4px 0 14px;}
+  footer{
+    text-align:center; color:var(--muted); font-size:11.5px; font-family:var(--mono);
+    padding:20px; border-top:1px solid var(--panel-border);
+  }
+</style>
+</head>
+<body>
+
+<header>
+  <div class="brand">
+    <span class="dot"></span>
+    <div>
+      <h1>ASX Daily Scanner</h1>
+      <div class="sub">RSI(6) 70/30 &middot; MACD(8,13,5) &middot; EMA(8)</div>
+    </div>
+  </div>
+  <div class="meta">
+    LAST RUN <span id="last-run">—</span><br>
+    NEXT AUTO-RUN <span id="next-run">—</span>
+  </div>
+</header>
+
+<main>
+  <div class="toolbar">
+    <button id="scan-btn">Run scan now</button>
+    <button class="secondary" id="refresh-btn">Refresh</button>
+    <span class="status-line" id="status-line">Idle.</span>
+  </div>
+
+  <div class="panel" id="results-panel">
+    <div class="empty-state" id="empty-state">
+      <strong>No scan results yet</strong>
+      Click "Run scan now" to check the watchlist for RSI overbought/oversold crosses.
+    </div>
+    <table id="results-table" style="display:none;">
+      <thead>
+        <tr>
+          <th>Ticker</th><th>Date</th><th>Close</th><th>RSI(6)</th>
+          <th>Signal</th><th>MACD</th><th>MACD Signal</th><th>EMA(8)</th>
+        </tr>
+      </thead>
+      <tbody id="results-body"></tbody>
+    </table>
+  </div>
+
+  <details id="settings-details">
+    <summary>Settings &amp; watchlist</summary>
+    <div class="panel" style="padding:18px 20px;">
+      <div class="settings-grid">
+        <div class="field"><label>MACD fast EMA</label><input type="number" id="macd_fast"></div>
+        <div class="field"><label>MACD slow EMA</label><input type="number" id="macd_slow"></div>
+        <div class="field"><label>MACD signal EMA</label><input type="number" id="macd_signal"></div>
+        <div class="field"><label>RSI period</label><input type="number" id="rsi_period"></div>
+        <div class="field"><label>RSI overbought</label><input type="number" id="rsi_overbought"></div>
+        <div class="field"><label>RSI oversold</label><input type="number" id="rsi_oversold"></div>
+        <div class="field"><label>EMA period</label><input type="number" id="ema_period"></div>
+        <div class="field"><label>History window</label><input type="text" id="history_period"></div>
+        <div class="field"><label>Auto-run time (24h, server time)</label><input type="text" id="auto_run_time"></div>
+      </div>
+      <div class="checkbox-row">
+        <input type="checkbox" id="auto_run_enabled">
+        <label for="auto_run_enabled">Enable automatic daily scan</label>
+      </div>
+      <div class="field" style="margin-bottom:14px;">
+        <label>Watchlist (one ASX ticker per line, .AX optional)</label>
+        <textarea id="watchlist"></textarea>
+      </div>
+      <button id="save-settings-btn">Save settings</button>
+      <span class="status-line" id="settings-status"></span>
+    </div>
+  </details>
+</main>
+
+<footer>Data via Yahoo Finance &middot; for personal research only, not financial advice</footer>
+
+<script>
+const $ = (id) => document.getElementById(id);
+let polling = null;
+
+function fmtTime(iso){
+  if(!iso) return "—";
+  const d = new Date(iso);
+  return d.toLocaleString(undefined, {dateStyle:"medium", timeStyle:"short"});
+}
+
+function badgeFor(signal){
+  if(!signal) return "";
+  const cls = signal.includes("ABOVE") ? "over" : "under";
+  const label = signal.includes("ABOVE") ? "Overbought" : "Oversold";
+  return `<span class="badge ${cls}">${label}</span> <span style="color:var(--muted)">${signal}</span>`;
+}
+
+async function loadResults(){
+  const res = await fetch("/api/results");
+  const data = await res.json();
+  $("last-run").textContent = fmtTime(data.run_at);
+
+  const flagged = (data.results || []).filter(r => r.flagged);
+  const body = $("results-body");
+  body.innerHTML = "";
+
+  if(flagged.length === 0){
+    $("empty-state").style.display = "block";
+    $("results-table").style.display = "none";
+  } else {
+    $("empty-state").style.display = "none";
+    $("results-table").style.display = "table";
+    flagged.forEach(r => {
+      const tr = document.createElement("tr");
+      tr.innerHTML = `
+        <td class="ticker">${r.ticker}</td>
+        <td>${r.date}</td>
+        <td>$${r.close}</td>
+        <td>${r.rsi}</td>
+        <td>${badgeFor(r.signal)}</td>
+        <td>${r.macd}</td>
+        <td>${r.macd_signal}</td>
+        <td>${r.ema}</td>`;
+      body.appendChild(tr);
+    });
+  }
+}
+
+async function checkStatus(){
+  const res = await fetch("/api/scan-status");
+  const data = await res.json();
+  if(data.running){
+    $("status-line").textContent = "Scanning watchlist...";
+    $("status-line").classList.add("running");
+    $("scan-btn").disabled = true;
+  } else {
+    $("status-line").textContent = "Idle.";
+    $("status-line").classList.remove("running");
+    $("scan-btn").disabled = false;
+    if(polling){ clearInterval(polling); polling = null; loadResults(); }
+  }
+}
+
+$("scan-btn").addEventListener("click", async () => {
+  $("scan-btn").disabled = true;
+  $("status-line").textContent = "Starting scan...";
+  $("status-line").classList.add("running");
+  await fetch("/api/scan", {method:"POST"});
+  polling = setInterval(checkStatus, 2000);
+});
+
+$("refresh-btn").addEventListener("click", loadResults);
+
+async function loadSettings(){
+  const res = await fetch("/api/settings");
+  const s = await res.json();
+  ["macd_fast","macd_slow","macd_signal","rsi_period","rsi_overbought",
+   "rsi_oversold","ema_period","history_period","auto_run_time"].forEach(k => {
+    $(k).value = s[k];
+  });
+  $("auto_run_enabled").checked = !!s.auto_run_enabled;
+  $("watchlist").value = (s.watchlist || []).join("\n");
+  $("next-run").textContent = s.auto_run_enabled ? `${s.auto_run_time} daily` : "disabled";
+}
+
+$("save-settings-btn").addEventListener("click", async () => {
+  const body = {
+    macd_fast: parseInt($("macd_fast").value, 10),
+    macd_slow: parseInt($("macd_slow").value, 10),
+    macd_signal: parseInt($("macd_signal").value, 10),
+    rsi_period: parseInt($("rsi_period").value, 10),
+    rsi_overbought: parseFloat($("rsi_overbought").value),
+    rsi_oversold: parseFloat($("rsi_oversold").value),
+    ema_period: parseInt($("ema_period").value, 10),
+    history_period: $("history_period").value.trim(),
+    auto_run_enabled: $("auto_run_enabled").checked,
+    auto_run_time: $("auto_run_time").value.trim(),
+    watchlist: $("watchlist").value.split("\n").map(s => s.trim()).filter(Boolean),
+  };
+  $("settings-status").textContent = "Saving...";
+  await fetch("/api/settings", {
+    method: "POST", headers: {"Content-Type": "application/json"},
+    body: JSON.stringify(body),
+  });
+  $("settings-status").textContent = "Saved.";
+  loadSettings();
+  setTimeout(() => $("settings-status").textContent = "", 2000);
+});
+
+loadResults();
+loadSettings();
+checkStatus();
+</script>
+</body>
+</html>
